@@ -161,25 +161,58 @@ class WifiManagerActivity : AppCompatActivity() {
     }
 
     private fun buildUi(): View {
-        val density = resources.displayMetrics.density
+        val gap = Widgets.dp(this, 20)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.background)
             setPadding(Widgets.dp(this@WifiManagerActivity, 24))
         }
 
-        val title = TextView(this).apply {
-            text = getString(R.string.screen_title)
-            textSize = 30f
-            setTextColor(palette.primaryText)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        root.addView(title, Widgets.matchWidth())
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titles.addView(
+            TextView(this).apply {
+                text = getString(R.string.screen_title)
+                textSize = 28f
+                setTextColor(palette.primaryText)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            },
+        )
+        titles.addView(
+            Widgets.mutedText(this, getString(R.string.screen_subtitle), palette, 14f).apply {
+                setPadding(0, Widgets.dp(this@WifiManagerActivity, 4), 0, 0)
+            },
+        )
+        titleRow.addView(titles)
+        root.addView(
+            titleRow,
+            LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
+                bottomMargin = Widgets.dp(this@WifiManagerActivity, 18)
+            },
+        )
 
-        val subtitle = Widgets.mutedText(this, getString(R.string.screen_subtitle), palette, 15f).apply {
-            setPadding(0, Widgets.dp(this@WifiManagerActivity, 6), 0, Widgets.dp(this@WifiManagerActivity, 18))
+        val columns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            )
         }
-        root.addView(subtitle, Widgets.matchWidth())
+
+        // Left ~30%: Wi‑Fi toggle + current network
+        val left = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.3f).apply {
+                marginEnd = gap / 2
+            }
+        }
 
         val controlCard = Widgets.card(this, palette)
         val controlRow = LinearLayout(this).apply {
@@ -198,8 +231,8 @@ class WifiManagerActivity : AppCompatActivity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             },
         )
-        statusText = Widgets.mutedText(this, "", palette, 14f).apply {
-            setPadding(0, Widgets.dp(this@WifiManagerActivity, 4), 0, 0)
+        statusText = Widgets.mutedText(this, "", palette, 13f).apply {
+            setPadding(0, Widgets.dp(this@WifiManagerActivity, 4), Widgets.dp(this@WifiManagerActivity, 8), 0)
         }
         controlTexts.addView(statusText)
         wifiSwitch = Switch(this).apply {
@@ -227,28 +260,40 @@ class WifiManagerActivity : AppCompatActivity() {
                 topMargin = Widgets.dp(this@WifiManagerActivity, 14)
             },
         )
-        root.addView(
+        left.addView(
             controlCard,
             LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
-                bottomMargin = Widgets.dp(this@WifiManagerActivity, 16)
+                bottomMargin = gap
             },
         )
 
-        connectedCard = Widgets.card(this, palette).apply { visibility = View.GONE }
-        root.addView(
+        left.addView(Widgets.sectionTitle(this, getString(R.string.connected_now), palette))
+        connectedCard = Widgets.card(this, palette)
+        left.addView(
             connectedCard,
-            LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
-                bottomMargin = Widgets.dp(this@WifiManagerActivity, 16)
-            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            ),
         )
 
+        // Right ~70%: scrollable network lists
+        val right = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.7f).apply {
+                marginStart = gap / 2
+            }
+        }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+            )
         }
-        val lists = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        val lists = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         lists.addView(Widgets.sectionTitle(this, getString(R.string.available_networks), palette))
         availableSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -263,11 +308,11 @@ class WifiManagerActivity : AppCompatActivity() {
         lists.addView(outOfRangeSection, Widgets.matchWidth())
 
         scroll.addView(lists, Widgets.matchWidth())
-        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        right.addView(scroll)
 
-        // density used for subtle top accent line feel via card strokes already
-        @Suppress("UNUSED_VARIABLE")
-        val unused = density
+        columns.addView(left)
+        columns.addView(right)
+        root.addView(columns)
         return root
     }
 
@@ -310,13 +355,22 @@ class WifiManagerActivity : AppCompatActivity() {
             else -> getString(R.string.wifi_on_searching)
         }
 
+        connectedCard.removeAllViews()
         if (connected != null) {
-            connectedCard.visibility = View.VISIBLE
-            connectedCard.removeAllViews()
-            connectedCard.addView(Widgets.sectionTitle(this, getString(R.string.connected_now), palette))
             connectedCard.addView(networkRow(connected, showForget = connected.configuration != null))
         } else {
-            connectedCard.visibility = View.GONE
+            val empty = if (!enabled) {
+                getString(R.string.wifi_disabled)
+            } else {
+                getString(R.string.wifi_on_searching)
+            }
+            connectedCard.addView(
+                Widgets.centeredEmpty(this, empty, palette),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
         }
 
         fillSection(availableSection, available, emptyMessage = getString(R.string.new_networks_not_found), showForget = false)

@@ -15,7 +15,6 @@
       --accent: #a6c8ff;
       --on-accent: #0c111b;
       --success: #7fcd9a;
-      --danger: #be2d2d;
       --track-off: #2a384b;
     }
     * { box-sizing: border-box; }
@@ -30,7 +29,7 @@
       padding: 24px;
     }
     .frame {
-      width: min(1100px, 100%);
+      width: min(1180px, 100%);
       aspect-ratio: 16 / 9;
       background: var(--bg);
       border: 1px solid #1a2333;
@@ -51,51 +50,65 @@
     }
     .screen {
       flex: 1;
-      padding: 28px 36px 24px;
-      overflow: auto;
+      padding: 22px 28px 20px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
     }
     h1 {
       margin: 0;
-      font-size: 30px;
+      font-size: 28px;
       font-weight: 600;
       letter-spacing: -0.02em;
     }
     .subtitle {
-      margin: 8px 0 20px;
+      margin: 6px 0 16px;
       color: var(--muted);
-      font-size: 15px;
+      font-size: 14px;
+    }
+    .columns {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 30% 70%;
+      gap: 18px;
+      min-height: 0;
+    }
+    .left, .right {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .right {
+      overflow: auto;
+      padding-right: 4px;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--outline);
       border-radius: 16px;
-      padding: 18px 20px;
-      margin-bottom: 14px;
-    }
-    .card.connected {
-      border-color: rgba(166, 200, 255, 0.55);
-      background: var(--button);
+      padding: 16px 18px;
+      margin-bottom: 12px;
     }
     .row {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
     }
     .grow { flex: 1; min-width: 0; }
     .title {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 600;
     }
     .detail {
       margin-top: 4px;
       color: var(--muted);
-      font-size: 14px;
+      font-size: 13px;
     }
     .detail.ok { color: var(--success); }
     .section {
-      margin: 18px 0 8px;
+      margin: 4px 0 8px;
       color: var(--accent);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -106,13 +119,13 @@
       background: var(--button);
       color: var(--text);
       border-radius: 999px;
-      min-height: 48px;
-      padding: 0 22px;
-      font-size: 16px;
+      min-height: 46px;
+      padding: 0 18px;
+      font-size: 15px;
       font-weight: 600;
       cursor: pointer;
       width: 100%;
-      margin-top: 14px;
+      margin-top: 12px;
     }
     .pill:hover { border-color: var(--accent); }
     .switch {
@@ -138,33 +151,13 @@
     }
     .switch.off { background: var(--track-off); }
     .switch.off::after { left: 3px; background: var(--muted); }
-    .net {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      cursor: pointer;
-    }
-    .net:hover { outline: 1px solid rgba(166,200,255,.35); }
-    .sig {
-      width: 26px;
-      height: 26px;
-      color: var(--muted);
-      flex-shrink: 0;
-    }
+    .net { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .net:hover { outline: 1px solid rgba(166,200,255,.35); border-radius: 10px; }
+    .sig { width: 24px; height: 24px; color: var(--muted); flex-shrink: 0; }
     .sig.on { color: var(--accent); }
-    .lock {
-      width: 14px;
-      height: 14px;
-      margin-left: 8px;
-      opacity: .75;
-      vertical-align: -1px;
-    }
-    .hint {
-      margin-top: 18px;
-      color: var(--muted);
-      font-size: 13px;
-      text-align: center;
-    }
+    .lock { width: 13px; height: 13px; margin-left: 6px; opacity: .75; vertical-align: -1px; }
+    .connected-panel { flex: 1; display: flex; flex-direction: column; }
+    .connected-panel .card { flex: 1; }
     .toast {
       position: fixed;
       left: 50%;
@@ -183,68 +176,76 @@
   </style>
 </head>
 <body>
-  <div class="frame" role="application" aria-label="JePlay Wi-Fi preview">
+  <div class="frame">
     <div class="chrome">
-      <span>JePlay · head unit preview</span>
-      <span>16:9 · DiPlay palette</span>
+      <span>JePlay · two-column preview</span>
+      <span>30% / 70%</span>
     </div>
     <div class="screen">
       <h1>Настройки Wi‑Fi</h1>
       <p class="subtitle">Подключение к сетям на головном устройстве</p>
 
-      <div class="card">
-        <div class="row">
-          <div class="grow">
-            <div class="title">Wi‑Fi</div>
-            <div class="detail" id="status">IP 192.168.1.42 · 5 ГГц · отличный сигнал</div>
+      <div class="columns">
+        <div class="left">
+          <div class="card">
+            <div class="row">
+              <div class="grow">
+                <div class="title">Wi‑Fi</div>
+                <div class="detail" id="status">IP 192.168.1.42 · 5 ГГц · отличный сигнал</div>
+              </div>
+              <button class="switch" id="wifiSwitch" aria-label="Wi-Fi"></button>
+            </div>
+            <button class="pill" id="refresh">Обновить</button>
           </div>
-          <button class="switch" id="wifiSwitch" aria-label="Wi-Fi" title="Toggle"></button>
-        </div>
-        <button class="pill" id="refresh">Обновить</button>
-      </div>
 
-      <div class="card connected" id="connected">
-        <div class="net">
-          <svg class="sig on" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-6.36-4.14 1.42 1.42A7.96 7.96 0 0 1 12 14c1.9 0 3.63.66 5 1.78l1.42-1.42A9.95 9.95 0 0 0 12 12c-2.5 0-4.78.92-6.36 2.36Zm-2.83-2.83 1.41 1.41A11.94 11.94 0 0 1 12 10c3.04 0 5.8 1.13 7.78 3l1.41-1.41A13.93 13.93 0 0 0 12 8c-3.53 0-6.74 1.31-9.19 3.53Z"/></svg>
-          <div class="grow">
-            <div class="title">Home_5G <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
-            <div class="detail ok">IP 192.168.1.42 · 5 ГГц · отличный сигнал · подключена</div>
+          <div class="section">Сейчас подключено</div>
+          <div class="connected-panel">
+            <div class="card" id="connected">
+              <div class="net">
+                <svg class="sig on" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-6.36-4.14 1.42 1.42A7.96 7.96 0 0 1 12 14c1.9 0 3.63.66 5 1.78l1.42-1.42A9.95 9.95 0 0 0 12 12c-2.5 0-4.78.92-6.36 2.36Zm-2.83-2.83 1.41 1.41A11.94 11.94 0 0 1 12 10c3.04 0 5.8 1.13 7.78 3l1.41-1.41A13.93 13.93 0 0 0 12 8c-3.53 0-6.74 1.31-9.19 3.53Z"/></svg>
+                <div class="grow">
+                  <div class="title">Home_5G <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
+                  <div class="detail ok">IP 192.168.1.42 · 5 ГГц · отличный сигнал</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="section">Доступные сети</div>
-      <div class="card">
-        <div class="net" data-ssid="iPhone">
-          <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-4.24-3.76 1.41 1.41A5.97 5.97 0 0 1 12 15c1.4 0 2.68.48 3.71 1.29l1.41-1.41A7.96 7.96 0 0 0 12 13c-1.9 0-3.63.66-5 1.78Z"/></svg>
-          <div class="grow">
-            <div class="title">iPhone <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
-            <div class="detail">хороший сигнал · 5 ГГц · WPA/WPA2</div>
-          </div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="net" data-ssid="Cafe_Free">
-          <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-2.12-3.38 1.41 1.41A2.98 2.98 0 0 1 12 16c.7 0 1.34.24 1.83.65l1.41-1.41A4.97 4.97 0 0 0 12 14c-1.2 0-2.29.42-3.12 1.12Z"/></svg>
-          <div class="grow">
-            <div class="title">Cafe_Free</div>
-            <div class="detail">средний сигнал · 2.4 ГГц · открытая</div>
-          </div>
-        </div>
-      </div>
+        <div class="right" id="lists">
+          <div class="section">Доступные сети</div>
+          <div class="card"><div class="net" data-ssid="iPhone">
+            <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-4.24-3.76 1.41 1.41A5.97 5.97 0 0 1 12 15c1.4 0 2.68.48 3.71 1.29l1.41-1.41A7.96 7.96 0 0 0 12 13c-1.9 0-3.63.66-5 1.78Z"/></svg>
+            <div class="grow">
+              <div class="title">iPhone <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
+              <div class="detail">хороший сигнал · 5 ГГц · WPA/WPA2</div>
+            </div>
+          </div></div>
+          <div class="card"><div class="net" data-ssid="Cafe_Free">
+            <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-2.12-3.38 1.41 1.41A2.98 2.98 0 0 1 12 16c.7 0 1.34.24 1.83.65l1.41-1.41A4.97 4.97 0 0 0 12 14c-1.2 0-2.29.42-3.12 1.12Z"/></svg>
+            <div class="grow">
+              <div class="title">Cafe_Free</div>
+              <div class="detail">средний сигнал · 2.4 ГГц · открытая</div>
+            </div>
+          </div></div>
+          <div class="card"><div class="net" data-ssid="Guest">
+            <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
+            <div class="grow">
+              <div class="title">Guest <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
+              <div class="detail">слабый сигнал · 2.4 ГГц · WPA/WPA2</div>
+            </div>
+          </div></div>
 
-      <div class="section">Сохранённые сети</div>
-      <div class="card">
-        <div class="net" data-ssid="Office">
-          <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
-          <div class="grow">
-            <div class="title">Office <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
-            <div class="detail">сохранена · доступна</div>
-          </div>
+          <div class="section">Сохранённые сети</div>
+          <div class="card"><div class="net" data-ssid="Office">
+            <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
+            <div class="grow">
+              <div class="title">Office</div>
+              <div class="detail">сохранена · доступна</div>
+            </div>
+          </div></div>
         </div>
       </div>
-
-      <p class="hint">Макет UI · SoftAP dance и car-signal’ы работают только на ГУ Jaecoo/Desay</p>
     </div>
   </div>
   <div class="toast" id="toast"></div>
@@ -263,9 +264,9 @@
     sw.addEventListener('click', () => {
       on = !on;
       sw.classList.toggle('off', !on);
-      connected.style.display = on ? '' : 'none';
+      connected.style.opacity = on ? '1' : '.55';
       status.textContent = on ? 'Поиск сетей…' : 'Wi‑Fi выключен';
-      flash(on ? 'SoftAP dance → Wi‑Fi ON' : 'Wi‑Fi OFF');
+      flash(on ? 'Wi‑Fi ON' : 'Wi‑Fi OFF');
     });
     document.getElementById('refresh').addEventListener('click', () => flash('Сканирование…'));
     document.querySelectorAll('[data-ssid]').forEach((el) => {
