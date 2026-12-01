@@ -4,7 +4,9 @@
 
 Обычные настройки Wi‑Fi на этих ГУ неудобны или конфликтуют с автомобильной точкой доступа. Это приложение повторяет рабочую логику DriveLabs WiFi Helper и оформлено в палитре JePlay / DiPlay.
 
-![Превью UI](docs/preview.jpg)
+<p align="center">
+  <img src="docs/screenshot.png" alt="Скриншот JePlay Wi‑Fi Manager" width="900" />
+</p>
 
 Интерактивный макет экрана: откройте [`docs/preview.html`](docs/preview.html) в браузере.
 
