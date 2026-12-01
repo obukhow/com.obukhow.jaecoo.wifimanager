@@ -1,8 +1,14 @@
 # JePlay Wi‑Fi Manager
 
+<p>
+  <img src="docs/icon-preview.png" alt="Иконка JePlay Wi‑Fi" width="96" align="left" hspace="18" vspace="4" />
+</p>
+
 `com.obukhow.jaecoo.wifimanager` — менеджер Wi‑Fi для головок **Jaecoo / Chery** на платформе Desay (Android 9).
 
 Обычные настройки Wi‑Fi на этих ГУ неудобны или конфликтуют с автомобильной точкой доступа. Это приложение повторяет рабочую логику DriveLabs WiFi Helper и оформлено в палитре JePlay / DiPlay.
+
+<br clear="all" />
 
 <p align="center">
   <img src="docs/screenshot.png" alt="Скриншот JePlay Wi‑Fi Manager" width="900" />
