@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_background_dark">#0C111B</color>
+    <color name="dialog_background_dark">#151E2C</color>
+    <color name="accent_dark">#A6C8FF</color>
+    <color name="primary_text_dark">#F1F5FC</color>
+    <color name="secondary_text_dark">#A8B6CA</color>
+    <color name="wifi_icon_tint">#A6C8FF</color>
+</resources>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JePlay Wi‑Fi</string>
+    <string name="screen_title">Настройки Wi‑Fi</string>
+    <string name="screen_subtitle">Подключение к сетям на головном устройстве</string>
+    <string name="wifi_control_title">Wi‑Fi</string>
+    <string name="wifi_disabled">Wi‑Fi выключен</string>
+    <string name="wifi_enabling">Включение Wi‑Fi…</string>
+    <string name="wifi_disabling">Выключение Wi‑Fi…</string>
+    <string name="wifi_on_searching">Поиск сетей…</string>
+    <string name="wifi_toggle_failed">Не удалось изменить состояние Wi‑Fi</string>
+    <string name="wifi_hotspot_restore_failed">Wi‑Fi включён, но точку доступа вернуть не удалось</string>
+    <string name="wifi_hotspot_restore_unsupported">Wi‑Fi включён; совместная работа с точкой доступа не поддерживается</string>
+    <string name="wifi_hotspot_stop_failed">Не удалось отключить точку доступа</string>
+    <string name="wifi_hotspot_unknown">Не удалось определить состояние точки доступа</string>
+    <string name="wifi_monitor_channel">Поддержание Wi‑Fi</string>
+    <string name="wifi_monitor_notification">Контроль состояния Wi‑Fi включён</string>
+    <string name="available_networks">ДОСТУПНЫЕ СЕТИ</string>
+    <string name="saved_networks">СОХРАНЁННЫЕ СЕТИ</string>
+    <string name="unavailable_saved_networks">НЕДОСТУПНЫЕ СОХРАНЁННЫЕ</string>
+    <string name="connected_now">СЕЙЧАС ПОДКЛЮЧЕНО</string>
+    <string name="new_networks_not_found">Новых доступных сетей нет</string>
+    <string name="saved_networks_not_found">Сохранённых сетей нет</string>
+    <string name="refresh_button">Обновить</string>
+    <string name="connect">Подключиться</string>
+    <string name="connect_to">Подключение к «%1$s»</string>
+    <string name="connected_to">Подключено к «%1$s»</string>
+    <string name="connection_failed">Не удалось подключиться</string>
+    <string name="connection_in_progress">Подключение…</string>
+    <string name="password">Пароль</string>
+    <string name="show_password">Показать пароль</string>
+    <string name="save_and_connect">Сохранить и подключиться</string>
+    <string name="cancel">Отмена</string>
+    <string name="forget_network">Забыть сеть</string>
+    <string name="forget_network_confirmation_title">Забыть сеть?</string>
+    <string name="forget_network_confirmation_message">Удалить сохранённые настройки сети «%1$s»?</string>
+    <string name="forget_network_failed">Не удалось удалить сеть</string>
+    <string name="forgetting_network">Удаление сети…</string>
+    <string name="enable_location">Включите геолокацию устройства для сканирования Wi‑Fi</string>
+    <string name="need_location_permission">Нужно разрешение на геолокацию для сканирования</string>
+    <string name="scan_rejected">Запрос сканирования отклонён</string>
+    <string name="unsupported_security">Поддерживаются открытые и WPA/WPA2 Personal сети.</string>
+    <string name="change_password">Изменить пароль</string>
+    <string name="wifi_auto_enable_suppressed">Автоматическое включение приостановлено</string>
+</resources>

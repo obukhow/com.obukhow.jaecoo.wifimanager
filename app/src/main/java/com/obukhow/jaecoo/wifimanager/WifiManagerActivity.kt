@@ -1,0 +1,738 @@
+package com.obukhow.jaecoo.wifimanager
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.wifi.WifiManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.setPadding
+import com.obukhow.jaecoo.wifimanager.repair.WifiMonitorService
+import com.obukhow.jaecoo.wifimanager.ui.ButtonKind
+import com.obukhow.jaecoo.wifimanager.ui.Widgets
+import com.obukhow.jaecoo.wifimanager.ui.theme.AppPalette
+import com.obukhow.jaecoo.wifimanager.wifi.CancelledException
+import com.obukhow.jaecoo.wifimanager.wifi.WifiController
+import com.obukhow.jaecoo.wifimanager.wifi.WifiMonitorPrefs
+import com.obukhow.jaecoo.wifimanager.wifi.WifiNetworkItem
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+class WifiManagerActivity : AppCompatActivity() {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private val cancelled = AtomicBoolean(false)
+
+    private lateinit var controller: WifiController
+    private lateinit var palette: AppPalette
+
+    private lateinit var root: LinearLayout
+    private lateinit var statusText: TextView
+    private lateinit var wifiSwitch: Switch
+    private lateinit var availableSection: LinearLayout
+    private lateinit var savedSection: LinearLayout
+    private lateinit var outOfRangeSection: LinearLayout
+    private lateinit var connectedCard: LinearLayout
+
+    private var receiverRegistered = false
+    private var scanRetry = 0
+    private var connecting = false
+    private var suppressSwitchCallback = false
+    private val connectGeneration = AtomicInteger(0)
+
+    private val scanRetryDelays = longArrayOf(2500, 4000, 6000)
+
+    private val wifiReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                WifiManager.SCAN_RESULTS_AVAILABLE_ACTION,
+                WifiManager.WIFI_STATE_CHANGED_ACTION,
+                WifiManager.NETWORK_STATE_CHANGED_ACTION,
+                -> refreshUiAsync()
+            }
+        }
+    }
+
+    private val scanRetryRunnable = object : Runnable {
+        override fun run() {
+            if (cancelled.get() || !controller.isWifiEnabled()) return
+            requestScan(showErrors = false)
+            if (scanRetry < scanRetryDelays.size) {
+                mainHandler.postDelayed(this, scanRetryDelays[scanRetry])
+                scanRetry++
+            }
+        }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        val scale = newBase.getSharedPreferences(PREFS, 0).getFloat(KEY_UI_SCALE, 1f)
+            .coerceIn(0.5f, 2f)
+        if (kotlin.math.abs(scale - 1f) < 0.001f) {
+            super.attachBaseContext(newBase)
+            return
+        }
+        val config = Configuration(newBase.resources.configuration)
+        config.densityDpi = kotlin.math.round(config.densityDpi * scale).toInt()
+        config.screenWidthDp = kotlin.math.round(config.screenWidthDp / scale).toInt()
+        config.screenHeightDp = kotlin.math.round(config.screenHeightDp / scale).toInt()
+        applyOverrideConfiguration(config)
+        super.attachBaseContext(newBase)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        cancelled.set(false)
+        controller = WifiController(this, cancelled)
+        palette = AppPalette.of(night = true)
+
+        window.statusBarColor = palette.background
+        window.navigationBarColor = palette.background
+
+        setContentView(buildUi())
+        refreshUiAsync()
+        startService(Intent(this, WifiMonitorService::class.java).setAction(WifiMonitorService.ACTION_ENSURE))
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!receiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+                addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+                addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+            }
+            ContextCompat.registerReceiver(this, wifiReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            receiverRegistered = true
+        }
+        refreshUiAsync()
+        if (controller.isWifiEnabled()) startScanLoop()
+    }
+
+    override fun onStop() {
+        mainHandler.removeCallbacks(scanRetryRunnable)
+        scanRetry = 0
+        if (receiverRegistered) {
+            unregisterReceiver(wifiReceiver)
+            receiverRegistered = false
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        cancelled.set(true)
+        mainHandler.removeCallbacksAndMessages(null)
+        worker.shutdownNow()
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOCATION) {
+            refreshUiAsync()
+            if (controller.isWifiEnabled()) startScanLoop()
+        }
+    }
+
+    private fun buildUi(): View {
+        val density = resources.displayMetrics.density
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(palette.background)
+            setPadding(Widgets.dp(this@WifiManagerActivity, 24))
+        }
+
+        val title = TextView(this).apply {
+            text = getString(R.string.screen_title)
+            textSize = 30f
+            setTextColor(palette.primaryText)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        root.addView(title, Widgets.matchWidth())
+
+        val subtitle = Widgets.mutedText(this, getString(R.string.screen_subtitle), palette, 15f).apply {
+            setPadding(0, Widgets.dp(this@WifiManagerActivity, 6), 0, Widgets.dp(this@WifiManagerActivity, 18))
+        }
+        root.addView(subtitle, Widgets.matchWidth())
+
+        val controlCard = Widgets.card(this, palette)
+        val controlRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val controlTexts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        controlTexts.addView(
+            TextView(this).apply {
+                text = getString(R.string.wifi_control_title)
+                textSize = 18f
+                setTextColor(palette.primaryText)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            },
+        )
+        statusText = Widgets.mutedText(this, "", palette, 14f).apply {
+            setPadding(0, Widgets.dp(this@WifiManagerActivity, 4), 0, 0)
+        }
+        controlTexts.addView(statusText)
+        wifiSwitch = Switch(this).apply {
+            Widgets.applyLargeSwitch(this, palette)
+            setOnCheckedChangeListener { _, checked ->
+                if (suppressSwitchCallback) return@setOnCheckedChangeListener
+                toggleWifi(checked)
+            }
+        }
+        controlRow.addView(controlTexts)
+        controlRow.addView(wifiSwitch)
+        controlCard.addView(controlRow, Widgets.matchWidth())
+
+        val refreshBtn = android.widget.Button(this).apply {
+            text = getString(R.string.refresh_button)
+            Widgets.stylePillButton(this, ButtonKind.SECONDARY, palette)
+            setOnClickListener {
+                startScanLoop()
+                requestScan(showErrors = true)
+            }
+        }
+        controlCard.addView(
+            refreshBtn,
+            LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
+                topMargin = Widgets.dp(this@WifiManagerActivity, 14)
+            },
+        )
+        root.addView(
+            controlCard,
+            LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
+                bottomMargin = Widgets.dp(this@WifiManagerActivity, 16)
+            },
+        )
+
+        connectedCard = Widgets.card(this, palette).apply { visibility = View.GONE }
+        root.addView(
+            connectedCard,
+            LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
+                bottomMargin = Widgets.dp(this@WifiManagerActivity, 16)
+            },
+        )
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        val lists = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        lists.addView(Widgets.sectionTitle(this, getString(R.string.available_networks), palette))
+        availableSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        lists.addView(availableSection, Widgets.matchWidth())
+
+        lists.addView(Widgets.sectionTitle(this, getString(R.string.saved_networks), palette))
+        savedSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        lists.addView(savedSection, Widgets.matchWidth())
+
+        lists.addView(Widgets.sectionTitle(this, getString(R.string.unavailable_saved_networks), palette))
+        outOfRangeSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        lists.addView(outOfRangeSection, Widgets.matchWidth())
+
+        scroll.addView(lists, Widgets.matchWidth())
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // density used for subtle top accent line feel via card strokes already
+        @Suppress("UNUSED_VARIABLE")
+        val unused = density
+        return root
+    }
+
+    private fun refreshUiAsync() {
+        if (cancelled.get()) return
+        worker.execute {
+            val snapshot = try {
+                controller.buildSnapshot()
+            } catch (_: CancelledException) {
+                return@execute
+            } catch (_: Exception) {
+                return@execute
+            }
+            runOnUiThread {
+                if (cancelled.get()) return@runOnUiThread
+                bindSnapshot(snapshot.wifiEnabled, snapshot.connected, snapshot.available, snapshot.saved, snapshot.savedOutOfRange)
+            }
+        }
+    }
+
+    private fun bindSnapshot(
+        enabled: Boolean,
+        connected: WifiNetworkItem?,
+        available: List<WifiNetworkItem>,
+        saved: List<WifiNetworkItem>,
+        outOfRange: List<WifiNetworkItem>,
+    ) {
+        suppressSwitchCallback = true
+        wifiSwitch.isChecked = enabled
+        suppressSwitchCallback = false
+
+        statusText.text = when {
+            connecting -> getString(R.string.connection_in_progress)
+            !enabled && WifiMonitorPrefs.isSuppressedByUser(this) ->
+                getString(R.string.wifi_auto_enable_suppressed)
+            !enabled -> getString(R.string.wifi_disabled)
+            !controller.hasLocationPermission() -> getString(R.string.need_location_permission)
+            !controller.isLocationEnabled() -> getString(R.string.enable_location)
+            connected != null -> connected.detail.ifBlank { getString(R.string.connected_to, connected.ssid) }
+            else -> getString(R.string.wifi_on_searching)
+        }
+
+        if (connected != null) {
+            connectedCard.visibility = View.VISIBLE
+            connectedCard.removeAllViews()
+            connectedCard.addView(Widgets.sectionTitle(this, getString(R.string.connected_now), palette))
+            connectedCard.addView(networkRow(connected, showForget = connected.configuration != null))
+        } else {
+            connectedCard.visibility = View.GONE
+        }
+
+        fillSection(availableSection, available, emptyMessage = getString(R.string.new_networks_not_found), showForget = false)
+        fillSection(savedSection, saved, emptyMessage = getString(R.string.saved_networks_not_found), showForget = true)
+        fillSection(outOfRangeSection, outOfRange, emptyMessage = getString(R.string.saved_networks_not_found), showForget = true)
+    }
+
+    private fun fillSection(
+        container: LinearLayout,
+        items: List<WifiNetworkItem>,
+        emptyMessage: String,
+        showForget: Boolean,
+    ) {
+        container.removeAllViews()
+        if (items.isEmpty()) {
+            container.addView(Widgets.centeredEmpty(this, emptyMessage, palette), Widgets.matchWidth())
+            return
+        }
+        items.forEachIndexed { index, item ->
+            val card = Widgets.card(this, palette)
+            card.addView(networkRow(item, showForget = showForget && item.configuration != null))
+            container.addView(
+                card,
+                LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
+                    bottomMargin = Widgets.dp(this@WifiManagerActivity, 10)
+                    if (index == 0) topMargin = 0
+                },
+            )
+        }
+    }
+
+    private fun networkRow(item: WifiNetworkItem, showForget: Boolean): LinearLayout {
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val signal = ImageView(this).apply {
+            setImageResource(signalIcon(item.signalBars))
+            imageTintList = android.content.res.ColorStateList.valueOf(
+                if (item.connected) palette.success else palette.accent,
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                Widgets.dp(this@WifiManagerActivity, 28),
+                Widgets.dp(this@WifiManagerActivity, 28),
+            ).apply { marginEnd = Widgets.dp(this@WifiManagerActivity, 12) }
+        }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        texts.addView(
+            TextView(this).apply {
+                text = item.ssid
+                textSize = 18f
+                setTextColor(palette.primaryText)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            },
+        )
+        texts.addView(
+            Widgets.mutedText(this, item.detail, palette, 13f).apply {
+                setPadding(0, Widgets.dp(this@WifiManagerActivity, 4), 0, 0)
+            },
+        )
+        header.addView(signal)
+        header.addView(texts)
+        if (item.secured) {
+            header.addView(
+                ImageView(this).apply {
+                    setImageResource(R.drawable.ic_lock)
+                    imageTintList = android.content.res.ColorStateList.valueOf(palette.secondaryText)
+                    layoutParams = LinearLayout.LayoutParams(
+                        Widgets.dp(this@WifiManagerActivity, 20),
+                        Widgets.dp(this@WifiManagerActivity, 20),
+                    )
+                },
+            )
+        }
+        column.addView(header, Widgets.matchWidth())
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, Widgets.dp(this@WifiManagerActivity, 12), 0, 0)
+        }
+
+        if (item.connectable && !item.connected) {
+            val connect = android.widget.Button(this).apply {
+                text = getString(R.string.connect)
+                Widgets.stylePillButton(this, ButtonKind.PRIMARY, palette)
+                setOnClickListener { onConnectClicked(item) }
+            }
+            actions.addView(
+                connect,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { marginEnd = Widgets.dp(this@WifiManagerActivity, 8) },
+            )
+        }
+
+        if (item.secured && item.scanResult != null && item.configuration != null) {
+            val changePassword = android.widget.Button(this).apply {
+                text = getString(R.string.change_password)
+                Widgets.stylePillButton(this, ButtonKind.SECONDARY, palette)
+                setOnClickListener {
+                    askPassword(item.ssid) { password -> connectScan(item.ssid, password) }
+                }
+            }
+            actions.addView(
+                changePassword,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { marginEnd = Widgets.dp(this@WifiManagerActivity, 8) },
+            )
+        }
+
+        if (showForget && item.configuration != null) {
+            val forget = android.widget.Button(this).apply {
+                text = getString(R.string.forget_network)
+                Widgets.stylePillButton(this, ButtonKind.DANGER, palette)
+                setOnClickListener { confirmForget(item) }
+            }
+            actions.addView(forget)
+        }
+
+        column.setOnLongClickListener {
+            if (item.configuration != null) {
+                confirmForget(item)
+                true
+            } else {
+                false
+            }
+        }
+
+        if (actions.childCount > 0) column.addView(actions, Widgets.matchWidth())
+        return column
+    }
+
+    private fun signalIcon(bars: Int): Int = when (bars.coerceIn(0, 4)) {
+        4 -> R.drawable.ic_wifi_signal_3
+        3 -> R.drawable.ic_wifi_signal_2
+        2 -> R.drawable.ic_wifi_signal_1
+        1 -> R.drawable.ic_wifi_signal_0
+        else -> R.drawable.ic_wifi
+    }
+
+    private fun onConnectClicked(item: WifiNetworkItem) {
+        if (!item.connectable) {
+            Toast.makeText(this, R.string.unsupported_security, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val cfg = item.configuration
+        if (cfg != null && !item.needsPassword) {
+            connectExisting(cfg.networkId, item.ssid)
+            return
+        }
+        val scan = item.scanResult
+        if (scan == null) {
+            Toast.makeText(this, R.string.connection_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!item.secured) {
+            connectScan(scan.SSID, null)
+            return
+        }
+        askPassword(item.ssid) { password -> connectScan(scan.SSID, password) }
+    }
+
+    private fun askPassword(ssid: String, onSave: (String) -> Unit) {
+        val density = resources.displayMetrics.density
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                Widgets.dp(this@WifiManagerActivity, 24),
+                Widgets.dp(this@WifiManagerActivity, 12),
+                Widgets.dp(this@WifiManagerActivity, 24),
+                Widgets.dp(this@WifiManagerActivity, 4),
+            )
+        }
+        val input = EditText(this).apply {
+            hint = getString(R.string.password)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(palette.primaryText)
+            setHintTextColor(palette.secondaryText)
+            background = GradientDrawable().apply {
+                setColor(palette.button)
+                cornerRadius = 12f * density
+                setStroke((1 * density).toInt().coerceAtLeast(1), palette.outline)
+            }
+            setPadding(
+                Widgets.dp(this@WifiManagerActivity, 14),
+                Widgets.dp(this@WifiManagerActivity, 12),
+                Widgets.dp(this@WifiManagerActivity, 14),
+                Widgets.dp(this@WifiManagerActivity, 12),
+            )
+        }
+        val show = CheckBox(this).apply {
+            text = getString(R.string.show_password)
+            setTextColor(palette.secondaryText)
+            setOnCheckedChangeListener { _, checked ->
+                input.inputType = if (checked) {
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                } else {
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                }
+                input.setSelection(input.text?.length ?: 0)
+            }
+        }
+        container.addView(input, Widgets.matchWidth())
+        container.addView(
+            show,
+            LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
+                topMargin = Widgets.dp(this@WifiManagerActivity, 8)
+            },
+        )
+
+        AlertDialog.Builder(this, R.style.Theme_WifiManager_Dialog)
+            .setTitle(getString(R.string.connect_to, ssid))
+            .setView(container)
+            .setPositiveButton(R.string.save_and_connect) { _, _ ->
+                onSave(input.text?.toString().orEmpty())
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmForget(item: WifiNetworkItem) {
+        val networkId = item.configuration?.networkId ?: return
+        AlertDialog.Builder(this, R.style.Theme_WifiManager_Dialog)
+            .setTitle(R.string.forget_network_confirmation_title)
+            .setMessage(getString(R.string.forget_network_confirmation_message, item.ssid))
+            .setPositiveButton(R.string.forget_network) { _, _ ->
+                statusText.text = getString(R.string.forgetting_network)
+                worker.execute {
+                    val ok = try {
+                        controller.forget(networkId)
+                    } catch (_: Exception) {
+                        false
+                    }
+                    runOnUiThread {
+                        if (!ok) Toast.makeText(this, R.string.forget_network_failed, Toast.LENGTH_SHORT).show()
+                        refreshUiAsync()
+                    }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun connectExisting(networkId: Int, ssid: String) {
+        val generation = connectGeneration.incrementAndGet()
+        connecting = true
+        statusText.text = getString(R.string.connection_in_progress)
+        worker.execute {
+            val accepted = try {
+                controller.enableExisting(networkId)
+            } catch (_: Exception) {
+                false
+            }
+            val ok = accepted && try {
+                controller.waitUntilConnected(ssid)
+            } catch (_: CancelledException) {
+                return@execute
+            } catch (_: Exception) {
+                false
+            }
+            runOnUiThread {
+                if (generation != connectGeneration.get()) return@runOnUiThread
+                connecting = false
+                if (!ok) {
+                    Toast.makeText(this, R.string.connection_failed, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, getString(R.string.connected_to, ssid), Toast.LENGTH_SHORT).show()
+                }
+                refreshUiAsync()
+            }
+        }
+    }
+
+    private fun connectScan(ssid: String, password: String?) {
+        val generation = connectGeneration.incrementAndGet()
+        connecting = true
+        statusText.text = getString(R.string.connection_in_progress)
+        worker.execute {
+            val scan = controller.scanResults().firstOrNull { it.SSID == ssid }
+            val accepted = if (scan != null) {
+                try {
+                    controller.connect(scan, password)
+                } catch (_: Exception) {
+                    false
+                }
+            } else {
+                false
+            }
+            val ok = accepted && try {
+                controller.waitUntilConnected(ssid)
+            } catch (_: CancelledException) {
+                return@execute
+            } catch (_: Exception) {
+                false
+            }
+            runOnUiThread {
+                if (generation != connectGeneration.get()) return@runOnUiThread
+                connecting = false
+                if (!ok) {
+                    Toast.makeText(this, R.string.connection_failed, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, getString(R.string.connected_to, ssid), Toast.LENGTH_SHORT).show()
+                }
+                refreshUiAsync()
+            }
+        }
+    }
+
+    private fun toggleWifi(enable: Boolean) {
+        statusText.text = getString(if (enable) R.string.wifi_enabling else R.string.wifi_disabling)
+        // Manual OFF must stop SoftAP auto-recovery from flipping Wi‑Fi back on.
+        WifiMonitorPrefs.setSuppressedByUser(this, suppressed = !enable)
+        if (enable) {
+            WifiMonitorPrefs.setSuppressedForSleep(this, false)
+        }
+        worker.execute {
+            val resultMessage = try {
+                if (enable) {
+                    val result = controller.enableWifiWithHotspotDance()
+                    result.code to result.message
+                } else {
+                    val ok = controller.disableWifiWithHotspotDance()
+                    (if (ok) "SUCCESS" else "FAIL") to ""
+                }
+            } catch (_: CancelledException) {
+                return@execute
+            } catch (_: Exception) {
+                "FAIL" to ""
+            }
+            runOnUiThread {
+                val (code, _) = resultMessage
+                when (code) {
+                    "SUCCESS", "ALREADY_ENABLED", "HOTSPOT_RESTORE_UNSUPPORTED", "HOTSPOT_RESTORE_FAILED" -> {
+                        if (enable) {
+                            ensureLocationThenScan()
+                        }
+                    }
+                    "HOTSPOT_STOP_FAILED" -> Toast.makeText(this, R.string.wifi_hotspot_stop_failed, Toast.LENGTH_LONG).show()
+                    "HOTSPOT_STATE_UNKNOWN" -> Toast.makeText(this, R.string.wifi_hotspot_unknown, Toast.LENGTH_LONG).show()
+                    else -> if (code != "SUCCESS") {
+                        Toast.makeText(this, R.string.wifi_toggle_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                if (code == "HOTSPOT_RESTORE_FAILED") {
+                    Toast.makeText(this, R.string.wifi_hotspot_restore_failed, Toast.LENGTH_LONG).show()
+                }
+                if (code == "HOTSPOT_RESTORE_UNSUPPORTED") {
+                    Toast.makeText(this, R.string.wifi_hotspot_restore_unsupported, Toast.LENGTH_LONG).show()
+                }
+                refreshUiAsync()
+            }
+        }
+    }
+
+    private fun ensureLocationThenScan() {
+        if (!controller.hasLocationPermission()) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                REQ_LOCATION,
+            )
+            return
+        }
+        if (!controller.isLocationEnabled()) {
+            if (!controller.tryEnableLocation() && !controller.isLocationEnabled()) {
+                statusText.text = getString(R.string.enable_location)
+                return
+            }
+        }
+        startScanLoop()
+        requestScan(showErrors = false)
+    }
+
+    private fun startScanLoop() {
+        mainHandler.removeCallbacks(scanRetryRunnable)
+        scanRetry = 0
+        if (controller.isWifiEnabled()) {
+            mainHandler.post(scanRetryRunnable)
+        }
+    }
+
+    private fun requestScan(showErrors: Boolean) {
+        if (!controller.hasLocationPermission()) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                REQ_LOCATION,
+            )
+            return
+        }
+        if (!controller.isLocationEnabled()) {
+            if (!controller.tryEnableLocation()) {
+                if (showErrors) statusText.text = getString(R.string.enable_location)
+                return
+            }
+        }
+        val ok = controller.startScan()
+        if (!ok && showErrors) {
+            statusText.text = getString(R.string.scan_rejected)
+        }
+        // Also refresh from last results immediately.
+        refreshUiAsync()
+        mainHandler.postDelayed({ refreshUiAsync() }, 3000)
+    }
+
+    companion object {
+        private const val PREFS = "com.obukhow.jaecoo.wifimanager.ui_config"
+        private const val KEY_UI_SCALE = "ui_scale"
+        private const val REQ_LOCATION = 100
+    }
+}
