@@ -9,11 +9,16 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.Switch
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.core.graphics.ColorUtils
+import androidx.core.widget.ImageViewCompat
 import com.obukhow.jaecoo.wifimanager.ui.theme.AppPalette
 import kotlin.math.roundToInt
 
@@ -143,10 +148,38 @@ object Widgets {
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         }
 
-    fun card(context: Context, palette: AppPalette): LinearLayout =
+    fun card(
+        context: Context,
+        palette: AppPalette,
+        interactive: Boolean = false,
+    ): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(palette.surface, palette.outline, 16f, resources.displayMetrics.density)
+            val density = resources.displayMetrics.density
+            val radius = 16f * density
+            val resting = rounded(palette.surface, palette.outline, 16f, density)
+            background = if (interactive) {
+                isClickable = true
+                isFocusable = true
+                val pressedFill = ColorUtils.blendARGB(palette.surface, Color.WHITE, 0.10f)
+                val pressedStroke = ColorUtils.blendARGB(palette.outline, Color.WHITE, 0.18f)
+                val pressed = rounded(pressedFill, pressedStroke, 16f, density)
+                val states = StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_pressed), pressed)
+                    addState(intArrayOf(android.R.attr.state_focused), pressed)
+                    addState(intArrayOf(), resting)
+                }
+                RippleDrawable(
+                    ColorStateList.valueOf(palette.ripple),
+                    states,
+                    GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        cornerRadius = radius
+                    },
+                )
+            } else {
+                resting
+            }
             setPadding(dp(context, 20), dp(context, 18), dp(context, 20), dp(context, 18))
         }
 
@@ -163,5 +196,81 @@ object Widgets {
             setTextColor(palette.secondaryText)
             gravity = Gravity.CENTER
             setPadding(dp(context, 16), dp(context, 28), dp(context, 16), dp(context, 28))
+        }
+
+    fun loadingState(context: Context, message: String, palette: AppPalette): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(context, 16), dp(context, 36), dp(context, 16), dp(context, 36))
+            addView(
+                ProgressBar(context).apply {
+                    isIndeterminate = true
+                    indeterminateTintList = ColorStateList.valueOf(palette.accent)
+                },
+                LinearLayout.LayoutParams(dp(context, 36), dp(context, 36)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = dp(context, 14)
+                },
+            )
+            addView(
+                TextView(context).apply {
+                    text = message
+                    textSize = 16f
+                    setTextColor(palette.secondaryText)
+                    gravity = Gravity.CENTER
+                },
+                matchWidth(),
+            )
+        }
+
+    /**
+     * Icon + title (+ optional subtitle) for empty / off states on the HU.
+     */
+    fun emptyState(
+        context: Context,
+        @DrawableRes iconRes: Int,
+        title: String,
+        palette: AppPalette,
+        subtitle: String? = null,
+        iconSizeDp: Int = 56,
+    ): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(context, 24), dp(context, 36), dp(context, 24), dp(context, 36))
+            addView(
+                ImageView(context).apply {
+                    setImageResource(iconRes)
+                    ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(palette.secondaryText))
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(dp(context, iconSizeDp), dp(context, iconSizeDp)).apply {
+                    bottomMargin = dp(context, 16)
+                    gravity = Gravity.CENTER_HORIZONTAL
+                },
+            )
+            addView(
+                TextView(context).apply {
+                    text = title
+                    textSize = 18f
+                    setTextColor(palette.primaryText)
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                },
+                matchWidth(),
+            )
+            if (!subtitle.isNullOrBlank()) {
+                addView(
+                    TextView(context).apply {
+                        text = subtitle
+                        textSize = 15f
+                        setTextColor(palette.secondaryText)
+                        gravity = Gravity.CENTER
+                        setPadding(0, dp(context, 8), 0, 0)
+                    },
+                    matchWidth(),
+                )
+            }
         }
 }

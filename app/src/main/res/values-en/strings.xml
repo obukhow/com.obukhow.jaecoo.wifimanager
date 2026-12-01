@@ -5,9 +5,11 @@
     <string name="screen_subtitle">Connect to networks on the head unit</string>
     <string name="wifi_control_title">Wi‑Fi</string>
     <string name="wifi_disabled">Wi‑Fi is off</string>
+    <string name="wifi_off_enable_to_see_networks">Turn on Wi‑Fi to see available networks</string>
     <string name="wifi_enabling">Turning Wi‑Fi on…</string>
     <string name="wifi_disabling">Turning Wi‑Fi off…</string>
     <string name="wifi_on_searching">Searching for networks…</string>
+    <string name="select_network_to_connect">Select a network to connect</string>
     <string name="wifi_toggle_failed">Could not change Wi‑Fi state</string>
     <string name="wifi_hotspot_restore_failed">Wi‑Fi is on, but the hotspot could not be restored</string>
     <string name="wifi_hotspot_restore_unsupported">Wi‑Fi is on; concurrent hotspot is not supported</string>

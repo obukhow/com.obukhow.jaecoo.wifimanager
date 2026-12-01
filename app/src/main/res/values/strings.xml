@@ -5,9 +5,11 @@
     <string name="screen_subtitle">Подключение к сетям на головном устройстве</string>
     <string name="wifi_control_title">Wi‑Fi</string>
     <string name="wifi_disabled">Wi‑Fi выключен</string>
+    <string name="wifi_off_enable_to_see_networks">Включите Wi‑Fi, чтобы увидеть список сетей</string>
     <string name="wifi_enabling">Включение Wi‑Fi…</string>
     <string name="wifi_disabling">Выключение Wi‑Fi…</string>
     <string name="wifi_on_searching">Поиск сетей…</string>
+    <string name="select_network_to_connect">Выберите сеть для подключения</string>
     <string name="wifi_toggle_failed">Не удалось изменить состояние Wi‑Fi</string>
     <string name="wifi_hotspot_restore_failed">Wi‑Fi включён, но точку доступа вернуть не удалось</string>
     <string name="wifi_hotspot_restore_unsupported">Wi‑Fi включён; совместная работа с точкой доступа не поддерживается</string>

@@ -29,6 +29,7 @@
       padding: 24px;
     }
     .frame {
+      position: relative;
       width: min(1180px, 100%);
       aspect-ratio: 16 / 9;
       background: var(--bg);
@@ -43,10 +44,30 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
       padding: 10px 22px;
       color: var(--muted);
       font-size: 13px;
       border-bottom: 1px solid #121826;
+    }
+    .chrome-modes {
+      display: flex;
+      gap: 6px;
+    }
+    .chrome-modes button {
+      appearance: none;
+      border: 1px solid #1a2333;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chrome-modes button.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(166, 200, 255, 0.08);
     }
     .screen {
       flex: 1;
@@ -88,6 +109,19 @@
       border-radius: 16px;
       padding: 16px 18px;
       margin-bottom: 12px;
+    }
+    .lists .card {
+      cursor: pointer;
+      transition: background-color .15s ease, border-color .15s ease;
+    }
+    .lists .card:hover,
+    .lists .card:focus-within {
+      background: #1b2536;
+      border-color: #35465c;
+    }
+    .lists .card:active {
+      background: #212c40;
+      border-color: #3d5169;
     }
     .row {
       display: flex;
@@ -151,13 +185,83 @@
     }
     .switch.off { background: var(--track-off); }
     .switch.off::after { left: 3px; background: var(--muted); }
-    .net { display: flex; align-items: center; gap: 12px; cursor: pointer; }
-    .net:hover { outline: 1px solid rgba(166,200,255,.35); border-radius: 10px; }
+    .net { display: flex; align-items: center; gap: 12px; }
     .sig { width: 24px; height: 24px; color: var(--muted); flex-shrink: 0; }
     .sig.on { color: var(--accent); }
     .lock { width: 13px; height: 13px; margin-left: 6px; opacity: .75; vertical-align: -1px; }
     .connected-panel { flex: 1; display: flex; flex-direction: column; }
-    .connected-panel .card { flex: 1; }
+    .connected-panel .card { flex: 1; display: flex; }
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px 20px;
+      gap: 10px;
+      color: var(--muted);
+    }
+    .empty-state .empty-icon {
+      width: 56px;
+      height: 56px;
+      opacity: .85;
+    }
+    .empty-state .empty-title {
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .empty-state .empty-sub {
+      font-size: 15px;
+      max-width: 28ch;
+      line-height: 1.4;
+    }
+    .empty-state.compact .empty-icon { width: 40px; height: 40px; }
+    .empty-state.compact .empty-title { font-size: 16px; }
+    .wifi-off-panel {
+      flex: 1;
+      display: none;
+      min-height: 0;
+    }
+    .wifi-off-panel .card {
+      flex: 1;
+      height: 100%;
+      margin: 0;
+      display: flex;
+    }
+    .right.is-off .lists { display: none; }
+    .right.is-off .wifi-off-panel { display: flex; }
+    .right.is-searching .network-results { display: none; }
+    .scanning-panel { display: none; padding: 28px 12px 36px; }
+    .right.is-searching .scanning-panel { display: block; }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      border: 3px solid rgba(166, 200, 255, 0.18);
+      border-top-color: var(--accent);
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .scanning-copy {
+      text-align: center;
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .pick-network {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--muted);
+      font-size: 16px;
+      padding: 24px 16px;
+      line-height: 1.4;
+    }
+    .section.hidden { display: none; }
     .toast {
       position: fixed;
       left: 50%;
@@ -171,14 +275,95 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity .2s;
+      z-index: 20;
     }
     .toast.show { opacity: 1; }
+
+    /* Password dialog — mirrors Theme.WifiManager.Dialog + askPassword() */
+    .dialog-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 8, 14, 0.62);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 24px;
+    }
+    .dialog-backdrop.show { display: flex; }
+    .dialog {
+      width: min(440px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: 16px;
+      box-shadow: 0 24px 48px rgba(0,0,0,.5);
+      padding: 22px 22px 14px;
+    }
+    .dialog h2 {
+      margin: 0 0 16px;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .dialog-field {
+      width: 100%;
+      appearance: none;
+      border: 1px solid var(--outline);
+      background: var(--button);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 16px;
+      outline: none;
+    }
+    .dialog-field::placeholder { color: var(--muted); }
+    .dialog-field:focus { border-color: var(--accent); }
+    .dialog-check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 15px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .dialog-check input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .dialog-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 12px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .dialog-btn:hover { background: rgba(166, 200, 255, 0.08); }
+    .dialog-btn.muted { color: var(--muted); }
   </style>
 </head>
 <body>
   <div class="frame">
     <div class="chrome">
       <span>JePlay · two-column preview</span>
+      <div class="chrome-modes" id="modeSwitch">
+        <button type="button" data-mode="connected">Подключено</button>
+        <button type="button" data-mode="searching" class="active">Поиск</button>
+        <button type="button" data-mode="ready">Список</button>
+        <button type="button" data-mode="off">Выкл</button>
+      </div>
       <span>30% / 70%</span>
     </div>
     <div class="screen">
@@ -198,80 +383,242 @@
             <button class="pill" id="refresh">Обновить</button>
           </div>
 
-          <div class="section">Сейчас подключено</div>
+          <div class="section" id="connectedSectionTitle">Сейчас подключено</div>
           <div class="connected-panel">
-            <div class="card" id="connected">
-              <div class="net">
-                <svg class="sig on" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-6.36-4.14 1.42 1.42A7.96 7.96 0 0 1 12 14c1.9 0 3.63.66 5 1.78l1.42-1.42A9.95 9.95 0 0 0 12 12c-2.5 0-4.78.92-6.36 2.36Zm-2.83-2.83 1.41 1.41A11.94 11.94 0 0 1 12 10c3.04 0 5.8 1.13 7.78 3l1.41-1.41A13.93 13.93 0 0 0 12 8c-3.53 0-6.74 1.31-9.19 3.53Z"/></svg>
+            <div class="card" id="connected"></div>
+          </div>
+        </div>
+
+        <div class="right" id="rightPane">
+          <div class="lists" id="lists">
+            <div class="section">Доступные сети</div>
+            <div class="scanning-panel" id="scanningPanel">
+              <div class="spinner" aria-hidden="true"></div>
+              <div class="scanning-copy">Поиск сетей…</div>
+            </div>
+            <div class="network-results" id="networkResults">
+              <div class="card"><div class="net" data-ssid="iPhone" data-secured="1">
+                <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-4.24-3.76 1.41 1.41A5.97 5.97 0 0 1 12 15c1.4 0 2.68.48 3.71 1.29l1.41-1.41A7.96 7.96 0 0 0 12 13c-1.9 0-3.63.66-5 1.78Z"/></svg>
                 <div class="grow">
-                  <div class="title">Home_5G <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
-                  <div class="detail ok">IP 192.168.1.42 · 5 ГГц · отличный сигнал</div>
+                  <div class="title">iPhone <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
+                  <div class="detail">хороший сигнал · 5 ГГц · WPA/WPA2</div>
                 </div>
+              </div></div>
+              <div class="card"><div class="net" data-ssid="Cafe_Free">
+                <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-2.12-3.38 1.41 1.41A2.98 2.98 0 0 1 12 16c.7 0 1.34.24 1.83.65l1.41-1.41A4.97 4.97 0 0 0 12 14c-1.2 0-2.29.42-3.12 1.12Z"/></svg>
+                <div class="grow">
+                  <div class="title">Cafe_Free</div>
+                  <div class="detail">средний сигнал · 2.4 ГГц · открытая</div>
+                </div>
+              </div></div>
+              <div class="card"><div class="net" data-ssid="Guest" data-secured="1">
+                <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
+                <div class="grow">
+                  <div class="title">Guest <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
+                  <div class="detail">слабый сигнал · 2.4 ГГц · WPA/WPA2</div>
+                </div>
+              </div></div>
+
+              <div class="section">Сохранённые сети</div>
+              <div class="card"><div class="net" data-ssid="Office" data-secured="1">
+                <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
+                <div class="grow">
+                  <div class="title">Office</div>
+                  <div class="detail">сохранена · доступна</div>
+                </div>
+              </div></div>
+            </div>
+          </div>
+          <div class="wifi-off-panel" id="wifiOffPanel">
+            <div class="card">
+              <div class="empty-state">
+                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M3.4 9.3c4.8-4.7 12.4-4.7 17.2 0"/>
+                  <path d="M7.3 14c2.6-3 6.8-3 9.4 0"/>
+                  <path d="M12 20.5l-2.2-2.2c1.2-1.2 3.2-1.2 4.4 0L12 20.5Z" fill="currentColor" stroke="none"/>
+                  <path d="M4.2 4.2 L19.8 19.8"/>
+                </svg>
+                <div class="empty-title">Wi‑Fi выключен</div>
+                <div class="empty-sub">Включите Wi‑Fi, чтобы увидеть список сетей</div>
               </div>
             </div>
           </div>
         </div>
+      </div>
+    </div>
 
-        <div class="right" id="lists">
-          <div class="section">Доступные сети</div>
-          <div class="card"><div class="net" data-ssid="iPhone">
-            <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-4.24-3.76 1.41 1.41A5.97 5.97 0 0 1 12 15c1.4 0 2.68.48 3.71 1.29l1.41-1.41A7.96 7.96 0 0 0 12 13c-1.9 0-3.63.66-5 1.78Z"/></svg>
-            <div class="grow">
-              <div class="title">iPhone <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
-              <div class="detail">хороший сигнал · 5 ГГц · WPA/WPA2</div>
-            </div>
-          </div></div>
-          <div class="card"><div class="net" data-ssid="Cafe_Free">
-            <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-2.12-3.38 1.41 1.41A2.98 2.98 0 0 1 12 16c.7 0 1.34.24 1.83.65l1.41-1.41A4.97 4.97 0 0 0 12 14c-1.2 0-2.29.42-3.12 1.12Z"/></svg>
-            <div class="grow">
-              <div class="title">Cafe_Free</div>
-              <div class="detail">средний сигнал · 2.4 ГГц · открытая</div>
-            </div>
-          </div></div>
-          <div class="card"><div class="net" data-ssid="Guest">
-            <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
-            <div class="grow">
-              <div class="title">Guest <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
-              <div class="detail">слабый сигнал · 2.4 ГГц · WPA/WPA2</div>
-            </div>
-          </div></div>
-
-          <div class="section">Сохранённые сети</div>
-          <div class="card"><div class="net" data-ssid="Office">
-            <svg class="sig" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
-            <div class="grow">
-              <div class="title">Office</div>
-              <div class="detail">сохранена · доступна</div>
-            </div>
-          </div></div>
+    <div class="dialog-backdrop" id="passwordDialog" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="passwordDialogTitle">
+        <h2 id="passwordDialogTitle">Подключение к «iPhone»</h2>
+        <input class="dialog-field" id="passwordInput" type="password" placeholder="Пароль" autocomplete="off" />
+        <label class="dialog-check">
+          <input type="checkbox" id="showPassword" />
+          <span>Показать пароль</span>
+        </label>
+        <div class="dialog-actions">
+          <button type="button" class="dialog-btn muted" id="passwordCancel">Отмена</button>
+          <button type="button" class="dialog-btn" id="passwordSave">Сохранить и подключиться</button>
         </div>
       </div>
     </div>
   </div>
   <div class="toast" id="toast"></div>
   <script>
+    const WIFI_OFF_ICON = `<svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+      <path d="M3.4 9.3c4.8-4.7 12.4-4.7 17.2 0"/>
+      <path d="M7.3 14c2.6-3 6.8-3 9.4 0"/>
+      <path d="M12 20.5l-2.2-2.2c1.2-1.2 3.2-1.2 4.4 0L12 20.5Z" fill="currentColor" stroke="none"/>
+      <path d="M4.2 4.2 L19.8 19.8"/>
+    </svg>`;
+    const CONNECTED_HTML = `
+      <div class="net">
+        <svg class="sig on" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-6.36-4.14 1.42 1.42A7.96 7.96 0 0 1 12 14c1.9 0 3.63.66 5 1.78l1.42-1.42A9.95 9.95 0 0 0 12 12c-2.5 0-4.78.92-6.36 2.36Zm-2.83-2.83 1.41 1.41A11.94 11.94 0 0 1 12 10c3.04 0 5.8 1.13 7.78 3l1.41-1.41A13.93 13.93 0 0 0 12 8c-3.53 0-6.74 1.31-9.19 3.53Z"/></svg>
+        <div class="grow">
+          <div class="title">Home_5G <svg class="lock" viewBox="0 0 24 24" fill="currentColor"><path d="M17 8h-1V6a4 4 0 1 0-8 0v2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V6Z"/></svg></div>
+          <div class="detail ok">IP 192.168.1.42 · 5 ГГц · отличный сигнал</div>
+        </div>
+      </div>`;
+    const CONNECTED_OFF_HTML = `
+      <div class="empty-state compact">
+        ${WIFI_OFF_ICON}
+        <div class="empty-title">Wi‑Fi выключен</div>
+      </div>`;
+    const PICK_NETWORK_HTML = `
+      <div class="pick-network">Выберите сеть для подключения</div>`;
+
     const sw = document.getElementById('wifiSwitch');
     const status = document.getElementById('status');
     const connected = document.getElementById('connected');
+    const connectedSectionTitle = document.getElementById('connectedSectionTitle');
+    const rightPane = document.getElementById('rightPane');
     const toast = document.getElementById('toast');
-    let on = true;
+    const passwordDialog = document.getElementById('passwordDialog');
+    const passwordTitle = document.getElementById('passwordDialogTitle');
+    const passwordInput = document.getElementById('passwordInput');
+    const showPassword = document.getElementById('showPassword');
+    const modeSwitch = document.getElementById('modeSwitch');
+    /** @type {'connected'|'searching'|'ready'|'off'} */
+    let mode = 'searching';
+    let pendingSsid = '';
+
     function flash(msg) {
       toast.textContent = msg;
       toast.classList.add('show');
       clearTimeout(flash._t);
       flash._t = setTimeout(() => toast.classList.remove('show'), 1400);
     }
-    sw.addEventListener('click', () => {
-      on = !on;
+
+    function openPasswordDialog(ssid) {
+      pendingSsid = ssid;
+      passwordTitle.textContent = 'Подключение к «' + ssid + '»';
+      passwordInput.value = '';
+      passwordInput.type = 'password';
+      showPassword.checked = false;
+      passwordDialog.hidden = false;
+      passwordDialog.classList.add('show');
+      setTimeout(() => passwordInput.focus(), 30);
+    }
+
+    function closePasswordDialog() {
+      passwordDialog.classList.remove('show');
+      passwordDialog.hidden = true;
+      pendingSsid = '';
+    }
+
+    function setMode(next) {
+      mode = next;
+      modeSwitch.querySelectorAll('button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+      render();
+    }
+
+    function render() {
+      const on = mode !== 'off';
+      const searching = mode === 'searching';
+      const connectedMode = mode === 'connected';
+
       sw.classList.toggle('off', !on);
-      connected.style.opacity = on ? '1' : '.55';
-      status.textContent = on ? 'Поиск сетей…' : 'Wi‑Fi выключен';
-      flash(on ? 'Wi‑Fi ON' : 'Wi‑Fi OFF');
+      rightPane.classList.toggle('is-off', !on);
+      rightPane.classList.toggle('is-searching', searching);
+
+      if (!on) {
+        status.textContent = 'Wi‑Fi выключен';
+        connectedSectionTitle.classList.add('hidden');
+        connected.innerHTML = CONNECTED_OFF_HTML;
+        closePasswordDialog();
+        return;
+      }
+
+      if (connectedMode) {
+        status.textContent = 'IP 192.168.1.42 · 5 ГГц · отличный сигнал';
+        connectedSectionTitle.classList.remove('hidden');
+        connected.innerHTML = CONNECTED_HTML;
+        return;
+      }
+
+      // searching or ready to pick a network
+      status.textContent = searching ? 'Поиск сетей…' : 'Выберите сеть для подключения';
+      connectedSectionTitle.classList.add('hidden');
+      connected.innerHTML = PICK_NETWORK_HTML;
+    }
+
+    sw.addEventListener('click', () => {
+      setMode(mode === 'off' ? 'searching' : 'off');
+      flash(mode === 'off' ? 'Wi‑Fi OFF' : 'Wi‑Fi ON');
     });
-    document.getElementById('refresh').addEventListener('click', () => flash('Сканирование…'));
+    modeSwitch.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
+    document.getElementById('refresh').addEventListener('click', () => {
+      if (mode === 'off') {
+        flash('Сначала включите Wi‑Fi');
+        return;
+      }
+      setMode('searching');
+      flash('Сканирование…');
+      clearTimeout(render._scanDone);
+      render._scanDone = setTimeout(() => {
+        if (mode === 'searching') setMode('ready');
+      }, 1800);
+    });
     document.querySelectorAll('[data-ssid]').forEach((el) => {
-      el.addEventListener('click', () => flash('Подключение к «' + el.dataset.ssid + '»…'));
+      el.addEventListener('click', () => {
+        if (mode === 'off') {
+          flash('Сначала включите Wi‑Fi');
+          return;
+        }
+        if (mode === 'searching') {
+          flash('Подождите, идёт поиск…');
+          return;
+        }
+        const ssid = el.dataset.ssid;
+        if (el.dataset.secured === '1') {
+          openPasswordDialog(ssid);
+          return;
+        }
+        setMode('connected');
+        flash('Подключение к «' + ssid + '»…');
+      });
     });
+    showPassword.addEventListener('change', () => {
+      passwordInput.type = showPassword.checked ? 'text' : 'password';
+    });
+    document.getElementById('passwordCancel').addEventListener('click', closePasswordDialog);
+    document.getElementById('passwordSave').addEventListener('click', () => {
+      const ssid = pendingSsid;
+      closePasswordDialog();
+      flash('Подключение к «' + ssid + '»…');
+    });
+    passwordDialog.addEventListener('click', (event) => {
+      if (event.target === passwordDialog) closePasswordDialog();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && passwordDialog.classList.contains('show')) {
+        closePasswordDialog();
+      }
+    });
+    setMode('searching');
   </script>
 </body>
 </html>

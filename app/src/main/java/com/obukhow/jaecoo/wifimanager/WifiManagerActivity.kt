@@ -56,10 +56,15 @@ class WifiManagerActivity : AppCompatActivity() {
     private lateinit var savedSection: LinearLayout
     private lateinit var outOfRangeSection: LinearLayout
     private lateinit var connectedCard: LinearLayout
+    private lateinit var connectedSectionTitle: TextView
+    private lateinit var listsContent: LinearLayout
+    private lateinit var listsScroll: ScrollView
+    private lateinit var wifiOffPanel: LinearLayout
 
     private var receiverRegistered = false
     private var scanRetry = 0
     private var connecting = false
+    private var scanning = false
     private var suppressSwitchCallback = false
     private val connectGeneration = AtomicInteger(0)
 
@@ -68,7 +73,10 @@ class WifiManagerActivity : AppCompatActivity() {
     private val wifiReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                WifiManager.SCAN_RESULTS_AVAILABLE_ACTION,
+                WifiManager.SCAN_RESULTS_AVAILABLE_ACTION -> {
+                    scanning = false
+                    refreshUiAsync()
+                }
                 WifiManager.WIFI_STATE_CHANGED_ACTION,
                 WifiManager.NETWORK_STATE_CHANGED_ACTION,
                 -> refreshUiAsync()
@@ -78,11 +86,17 @@ class WifiManagerActivity : AppCompatActivity() {
 
     private val scanRetryRunnable = object : Runnable {
         override fun run() {
-            if (cancelled.get() || !controller.isWifiEnabled()) return
+            if (cancelled.get() || !controller.isWifiEnabled()) {
+                scanning = false
+                return
+            }
             requestScan(showErrors = false)
             if (scanRetry < scanRetryDelays.size) {
                 mainHandler.postDelayed(this, scanRetryDelays[scanRetry])
                 scanRetry++
+            } else if (scanning) {
+                scanning = false
+                refreshUiAsync()
             }
         }
     }
@@ -267,7 +281,8 @@ class WifiManagerActivity : AppCompatActivity() {
             },
         )
 
-        left.addView(Widgets.sectionTitle(this, getString(R.string.connected_now), palette))
+        connectedSectionTitle = Widgets.sectionTitle(this, getString(R.string.connected_now), palette)
+        left.addView(connectedSectionTitle)
         connectedCard = Widgets.card(this, palette)
         left.addView(
             connectedCard,
@@ -285,7 +300,7 @@ class WifiManagerActivity : AppCompatActivity() {
                 marginStart = gap / 2
             }
         }
-        val scroll = ScrollView(this).apply {
+        listsScroll = ScrollView(this).apply {
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             layoutParams = LinearLayout.LayoutParams(
@@ -293,22 +308,47 @@ class WifiManagerActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
             )
         }
-        val lists = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listsContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        lists.addView(Widgets.sectionTitle(this, getString(R.string.available_networks), palette))
+        listsContent.addView(Widgets.sectionTitle(this, getString(R.string.available_networks), palette))
         availableSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        lists.addView(availableSection, Widgets.matchWidth())
+        listsContent.addView(availableSection, Widgets.matchWidth())
 
-        lists.addView(Widgets.sectionTitle(this, getString(R.string.saved_networks), palette))
+        listsContent.addView(Widgets.sectionTitle(this, getString(R.string.saved_networks), palette))
         savedSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        lists.addView(savedSection, Widgets.matchWidth())
+        listsContent.addView(savedSection, Widgets.matchWidth())
 
-        lists.addView(Widgets.sectionTitle(this, getString(R.string.unavailable_saved_networks), palette))
+        listsContent.addView(Widgets.sectionTitle(this, getString(R.string.unavailable_saved_networks), palette))
         outOfRangeSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        lists.addView(outOfRangeSection, Widgets.matchWidth())
+        listsContent.addView(outOfRangeSection, Widgets.matchWidth())
 
-        scroll.addView(lists, Widgets.matchWidth())
-        right.addView(scroll)
+        wifiOffPanel = Widgets.card(this, palette).apply {
+            visibility = View.GONE
+            addView(
+                Widgets.emptyState(
+                    this@WifiManagerActivity,
+                    R.drawable.ic_wifi_off,
+                    getString(R.string.wifi_disabled),
+                    palette,
+                    subtitle = getString(R.string.wifi_off_enable_to_see_networks),
+                    iconSizeDp = 64,
+                ),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
+
+        listsScroll.addView(listsContent, Widgets.matchWidth())
+        right.addView(
+            wifiOffPanel,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        right.addView(listsScroll)
 
         columns.addView(left)
         columns.addView(right)
@@ -352,20 +392,33 @@ class WifiManagerActivity : AppCompatActivity() {
             !controller.hasLocationPermission() -> getString(R.string.need_location_permission)
             !controller.isLocationEnabled() -> getString(R.string.enable_location)
             connected != null -> connected.detail.ifBlank { getString(R.string.connected_to, connected.ssid) }
-            else -> getString(R.string.wifi_on_searching)
+            scanning -> getString(R.string.wifi_on_searching)
+            else -> getString(R.string.select_network_to_connect)
         }
+
+        connectedSectionTitle.visibility = if (connected != null) View.VISIBLE else View.GONE
+        connectedSectionTitle.text = getString(R.string.connected_now)
 
         connectedCard.removeAllViews()
         if (connected != null) {
             connectedCard.addView(networkRow(connected, showForget = connected.configuration != null))
-        } else {
-            val empty = if (!enabled) {
-                getString(R.string.wifi_disabled)
-            } else {
-                getString(R.string.wifi_on_searching)
-            }
+        } else if (!enabled) {
             connectedCard.addView(
-                Widgets.centeredEmpty(this, empty, palette),
+                Widgets.emptyState(
+                    this,
+                    R.drawable.ic_wifi_off,
+                    getString(R.string.wifi_disabled),
+                    palette,
+                    iconSizeDp = 40,
+                ),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        } else {
+            connectedCard.addView(
+                Widgets.centeredEmpty(this, getString(R.string.select_network_to_connect), palette),
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -373,7 +426,18 @@ class WifiManagerActivity : AppCompatActivity() {
             )
         }
 
-        fillSection(availableSection, available, emptyMessage = getString(R.string.new_networks_not_found), showForget = false)
+        listsScroll.visibility = if (enabled) View.VISIBLE else View.GONE
+        wifiOffPanel.visibility = if (enabled) View.GONE else View.VISIBLE
+
+        if (!enabled) return
+
+        fillSection(
+            availableSection,
+            available,
+            emptyMessage = getString(R.string.new_networks_not_found),
+            showForget = false,
+            showLoading = scanning && available.isEmpty(),
+        )
         fillSection(savedSection, saved, emptyMessage = getString(R.string.saved_networks_not_found), showForget = true)
         fillSection(outOfRangeSection, outOfRange, emptyMessage = getString(R.string.saved_networks_not_found), showForget = true)
     }
@@ -383,15 +447,26 @@ class WifiManagerActivity : AppCompatActivity() {
         items: List<WifiNetworkItem>,
         emptyMessage: String,
         showForget: Boolean,
+        showLoading: Boolean = false,
     ) {
         container.removeAllViews()
         if (items.isEmpty()) {
-            container.addView(Widgets.centeredEmpty(this, emptyMessage, palette), Widgets.matchWidth())
+            container.addView(
+                if (showLoading) {
+                    Widgets.loadingState(this, getString(R.string.wifi_on_searching), palette)
+                } else {
+                    Widgets.centeredEmpty(this, emptyMessage, palette)
+                },
+                Widgets.matchWidth(),
+            )
             return
         }
         items.forEachIndexed { index, item ->
-            val card = Widgets.card(this, palette)
+            val card = Widgets.card(this, palette, interactive = true)
             card.addView(networkRow(item, showForget = showForget && item.configuration != null))
+            if (item.connectable && !item.connected) {
+                card.setOnClickListener { onConnectClicked(item) }
+            }
             container.addView(
                 card,
                 LinearLayout.LayoutParams(Widgets.matchWidth()).apply {
@@ -756,12 +831,15 @@ class WifiManagerActivity : AppCompatActivity() {
         mainHandler.removeCallbacks(scanRetryRunnable)
         scanRetry = 0
         if (controller.isWifiEnabled()) {
+            scanning = true
+            refreshUiAsync()
             mainHandler.post(scanRetryRunnable)
         }
     }
 
     private fun requestScan(showErrors: Boolean) {
         if (!controller.hasLocationPermission()) {
+            scanning = false
             ActivityCompat.requestPermissions(
                 this,
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -771,6 +849,7 @@ class WifiManagerActivity : AppCompatActivity() {
         }
         if (!controller.isLocationEnabled()) {
             if (!controller.tryEnableLocation()) {
+                scanning = false
                 if (showErrors) statusText.text = getString(R.string.enable_location)
                 return
             }
