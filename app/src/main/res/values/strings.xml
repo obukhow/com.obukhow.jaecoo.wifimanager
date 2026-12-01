@@ -42,4 +42,23 @@
     <string name="unsupported_security">Поддерживаются открытые и WPA/WPA2 Personal сети.</string>
     <string name="change_password">Изменить пароль</string>
     <string name="wifi_auto_enable_suppressed">Автоматическое включение приостановлено</string>
+
+    <!-- Network detail chips -->
+    <string name="detail_saved">сохранена</string>
+    <string name="detail_connected">подключена</string>
+    <string name="detail_available">доступна</string>
+    <string name="detail_not_found">сейчас не найдена</string>
+    <string name="detail_unsupported">подключение пока не поддерживается</string>
+    <string name="detail_open">открытая</string>
+    <string name="detail_secured">защищённая</string>
+    <string name="detail_band_24">2.4 ГГц</string>
+    <string name="detail_band_5">5 ГГц</string>
+    <string name="detail_band_6">6 ГГц</string>
+    <string name="detail_signal_excellent">отличный сигнал</string>
+    <string name="detail_signal_good">хороший сигнал</string>
+    <string name="detail_signal_fair">средний сигнал</string>
+    <string name="detail_signal_weak">слабый сигнал</string>
+    <string name="detail_link_speed">%1$d Мбит/с</string>
+    <string name="detail_ip">IP %1$s</string>
+    <string name="wifi_already_enabled">Wi‑Fi уже включён</string>
 </resources>

@@ -13,6 +13,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.obukhow.jaecoo.wifimanager.R
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -83,11 +84,13 @@ class WifiController(
             val ip = info.ipAddress
             if (ip != 0) {
                 val text = "${ip and 0xff}.${ip shr 8 and 0xff}.${ip shr 16 and 0xff}.${ip shr 24 and 0xff}"
-                parts += "IP $text"
+                parts += appContext.getString(R.string.detail_ip, text)
             }
             if (info.frequency > 0) parts += bandLabel(info.frequency)
             parts += signalLabel(WifiManager.calculateSignalLevel(info.rssi, 4) + 1)
-            if (info.linkSpeed > 0) parts += "${info.linkSpeed} Мбит/с"
+            if (info.linkSpeed > 0) {
+                parts += appContext.getString(R.string.detail_link_speed, info.linkSpeed)
+            }
             parts.joinToString(" · ")
         } catch (_: Exception) {
             ""
@@ -153,9 +156,9 @@ class WifiController(
                 bandLabel(scan.frequency),
                 securityLabel(caps),
             )
-            if (cfg != null) detailParts += "сохранена"
-            if (connected) detailParts += "подключена"
-            if (!connectable) detailParts += "подключение пока не поддерживается"
+            if (cfg != null) detailParts += appContext.getString(R.string.detail_saved)
+            if (connected) detailParts += appContext.getString(R.string.detail_connected)
+            if (!connectable) detailParts += appContext.getString(R.string.detail_unsupported)
             WifiNetworkItem(
                 ssid = scan.SSID,
                 detail = detailParts.joinToString(" · "),
@@ -183,9 +186,13 @@ class WifiController(
             val connected = wifiActive && activeSsid == ssid
             val inRange = inRangeSsids.contains(ssid)
             val detail = buildList {
-                add("сохранена")
-                add(if (inRange) "доступна" else "сейчас не найдена")
-                if (connected) add("подключена")
+                add(appContext.getString(R.string.detail_saved))
+                add(
+                    appContext.getString(
+                        if (inRange) R.string.detail_available else R.string.detail_not_found,
+                    ),
+                )
+                if (connected) add(appContext.getString(R.string.detail_connected))
             }.joinToString(" · ")
             saved += WifiNetworkItem(
                 ssid = ssid,
@@ -301,7 +308,11 @@ class WifiController(
     fun enableWifiWithHotspotDance(): WifiEnableResult {
         ensureActive()
         if (isWifiEnabled()) {
-            return WifiEnableResult("ALREADY_ENABLED", "Wi-Fi уже включён", true)
+            return WifiEnableResult(
+                "ALREADY_ENABLED",
+                appContext.getString(R.string.wifi_already_enabled),
+                true,
+            )
         }
         val log = mutableListOf("первая попытка без отключения раздачи")
         val first = waitForWifi(desired = true, log)
@@ -520,6 +531,29 @@ class WifiController(
         }
     }
 
+    private fun securityLabel(capabilities: String): String = when {
+        !isSecured(capabilities) -> appContext.getString(R.string.detail_open)
+        containsCapability(capabilities, "PSK") -> "WPA/WPA2"
+        containsCapability(capabilities, "SAE") -> "WPA3"
+        containsCapability(capabilities, "EAP") -> "Enterprise"
+        containsCapability(capabilities, "OWE") -> "OWE"
+        containsCapability(capabilities, "WEP") -> "WEP"
+        else -> appContext.getString(R.string.detail_secured)
+    }
+
+    private fun bandLabel(frequency: Int): String = when {
+        frequency >= 5925 -> appContext.getString(R.string.detail_band_6)
+        frequency >= 4900 -> appContext.getString(R.string.detail_band_5)
+        else -> appContext.getString(R.string.detail_band_24)
+    }
+
+    private fun signalLabel(bars: Int): String = when (bars) {
+        4 -> appContext.getString(R.string.detail_signal_excellent)
+        3 -> appContext.getString(R.string.detail_signal_good)
+        2 -> appContext.getString(R.string.detail_signal_fair)
+        else -> appContext.getString(R.string.detail_signal_weak)
+    }
+
     companion object {
         fun stripQuotes(value: String?): String {
             val raw = value.orEmpty()
@@ -539,29 +573,6 @@ class WifiController(
                 containsCapability(capabilities, "EAP") ||
                 containsCapability(capabilities, "SAE") ||
                 containsCapability(capabilities, "OWE")
-
-        fun securityLabel(capabilities: String): String = when {
-            !isSecured(capabilities) -> "открытая"
-            containsCapability(capabilities, "PSK") -> "WPA/WPA2"
-            containsCapability(capabilities, "SAE") -> "WPA3"
-            containsCapability(capabilities, "EAP") -> "Enterprise"
-            containsCapability(capabilities, "OWE") -> "OWE"
-            containsCapability(capabilities, "WEP") -> "WEP"
-            else -> "защищённая"
-        }
-
-        fun bandLabel(frequency: Int): String = when {
-            frequency >= 5925 -> "6 ГГц"
-            frequency >= 4900 -> "5 ГГц"
-            else -> "2.4 ГГц"
-        }
-
-        fun signalLabel(bars: Int): String = when (bars) {
-            4 -> "отличный сигнал"
-            3 -> "хороший сигнал"
-            2 -> "средний сигнал"
-            else -> "слабый сигнал"
-        }
 
         private fun rootSimpleName(e: Exception): String =
             (e.cause ?: e).javaClass.simpleName
