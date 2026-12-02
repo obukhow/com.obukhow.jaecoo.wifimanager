@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.setPadding
 import com.obukhow.jaecoo.wifimanager.repair.WifiMonitorService
 import com.obukhow.jaecoo.wifimanager.ui.ButtonKind
+import com.obukhow.jaecoo.wifimanager.ui.UiScale
 import com.obukhow.jaecoo.wifimanager.ui.Widgets
 import com.obukhow.jaecoo.wifimanager.ui.theme.AppPalette
 import com.obukhow.jaecoo.wifimanager.wifi.CancelledException
@@ -67,6 +68,7 @@ class WifiManagerActivity : AppCompatActivity() {
     private var scanning = false
     private var suppressSwitchCallback = false
     private val connectGeneration = AtomicInteger(0)
+    private var uiScaleOverride: Configuration? = null
 
     private val scanRetryDelays = longArrayOf(2500, 4000, 6000)
 
@@ -102,22 +104,13 @@ class WifiManagerActivity : AppCompatActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        val scale = newBase.getSharedPreferences(PREFS, 0).getFloat(KEY_UI_SCALE, 1f)
-            .coerceIn(0.5f, 2f)
-        if (kotlin.math.abs(scale - 1f) < 0.001f) {
-            super.attachBaseContext(newBase)
-            return
-        }
-        val config = Configuration(newBase.resources.configuration)
-        config.densityDpi = kotlin.math.round(config.densityDpi * scale).toInt()
-        config.screenWidthDp = kotlin.math.round(config.screenWidthDp / scale).toInt()
-        config.screenHeightDp = kotlin.math.round(config.screenHeightDp / scale).toInt()
-        applyOverrideConfiguration(config)
+        uiScaleOverride = UiScale.attach(this, newBase)
         super.attachBaseContext(newBase)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        uiScaleOverride?.let { UiScale.enforce(resources, it) }
         cancelled.set(false)
         controller = WifiController(this, cancelled)
         palette = AppPalette.of(night = true)
@@ -128,6 +121,11 @@ class WifiManagerActivity : AppCompatActivity() {
         setContentView(buildUi())
         refreshUiAsync()
         startService(Intent(this, WifiMonitorService::class.java).setAction(WifiMonitorService.ACTION_ENSURE))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        uiScaleOverride?.let { UiScale.enforce(resources, it) }
     }
 
     override fun onStart() {
@@ -864,8 +862,6 @@ class WifiManagerActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val PREFS = "com.obukhow.jaecoo.wifimanager.ui_config"
-        private const val KEY_UI_SCALE = "ui_scale"
         private const val REQ_LOCATION = 100
     }
 }

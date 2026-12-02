@@ -58,7 +58,9 @@
 
 ### UI
 
-Тёмная automotive-палитра JePlay / DiPlay (`#0C111B`, accent `#A6C8FF`), крупные переключатели и кнопки под экран ГУ. Опциональный `ui_scale` в SharedPreferences `com.obukhow.jaecoo.wifimanager.ui_config`.
+Тёмная automotive-палитра JePlay / DiPlay (`#0C111B`, accent `#A6C8FF`), крупные переключатели и кнопки под экран ГУ.
+
+Масштаб интерфейса (density): по умолчанию **150%** системного dpi, чтобы текст и контролы были читаемы с места водителя. Настройка `ui_scale_percent` в SharedPreferences `com.obukhow.jaecoo.wifimanager.ui_config` (`0` = auto как в JePlay, либо `100`/`125`/`150`/`175`/`200`).
 
 ## Сборка
 

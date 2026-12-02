@@ -21,7 +21,8 @@
         <activity
             android:name=".WifiManagerActivity"
             android:exported="true"
-            android:excludeFromRecents="true">
+            android:excludeFromRecents="true"
+            android:configChanges="density|fontScale|smallestScreenSize|screenSize|orientation|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
