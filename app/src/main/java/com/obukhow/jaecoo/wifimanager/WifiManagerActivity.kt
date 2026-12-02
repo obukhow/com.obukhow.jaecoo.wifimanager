@@ -524,53 +524,7 @@ class WifiManagerActivity : AppCompatActivity() {
         }
         column.addView(header, Widgets.matchWidth())
 
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            setPadding(0, Widgets.dp(this@WifiManagerActivity, 12), 0, 0)
-        }
-
-        if (item.connectable && !item.connected) {
-            val connect = android.widget.Button(this).apply {
-                text = getString(R.string.connect)
-                Widgets.stylePillButton(this, ButtonKind.PRIMARY, palette)
-                setOnClickListener { onConnectClicked(item) }
-            }
-            actions.addView(
-                connect,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = Widgets.dp(this@WifiManagerActivity, 8) },
-            )
-        }
-
-        if (item.secured && item.scanResult != null && item.configuration != null) {
-            val changePassword = android.widget.Button(this).apply {
-                text = getString(R.string.change_password)
-                Widgets.stylePillButton(this, ButtonKind.SECONDARY, palette)
-                setOnClickListener {
-                    askPassword(item.ssid) { password -> connectScan(item.ssid, password) }
-                }
-            }
-            actions.addView(
-                changePassword,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = Widgets.dp(this@WifiManagerActivity, 8) },
-            )
-        }
-
-        if (showForget && item.configuration != null) {
-            val forget = android.widget.Button(this).apply {
-                text = getString(R.string.forget_network)
-                Widgets.stylePillButton(this, ButtonKind.DANGER, palette)
-                setOnClickListener { confirmForget(item) }
-            }
-            actions.addView(forget)
-        }
-
+        // Connect is by tapping the card (see fillSection). Long-press forgets a saved network.
         column.setOnLongClickListener {
             if (item.configuration != null) {
                 confirmForget(item)
@@ -580,7 +534,6 @@ class WifiManagerActivity : AppCompatActivity() {
             }
         }
 
-        if (actions.childCount > 0) column.addView(actions, Widgets.matchWidth())
         return column
     }
 
