@@ -16,10 +16,12 @@ import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -65,6 +67,7 @@ class WifiManagerActivity : AppCompatActivity() {
     private var receiverRegistered = false
     private var scanRetry = 0
     private var connecting = false
+    private var connectingSsid: String? = null
     private var scanning = false
     private var suppressSwitchCallback = false
     private val connectGeneration = AtomicInteger(0)
@@ -399,7 +402,7 @@ class WifiManagerActivity : AppCompatActivity() {
 
         connectedCard.removeAllViews()
         if (connected != null) {
-            connectedCard.addView(networkRow(connected, showForget = connected.configuration != null))
+            connectedCard.addView(networkRow(connected))
         } else if (!enabled) {
             connectedCard.addView(
                 Widgets.emptyState(
@@ -460,10 +463,32 @@ class WifiManagerActivity : AppCompatActivity() {
             return
         }
         items.forEachIndexed { index, item ->
-            val card = Widgets.card(this, palette, interactive = true)
-            card.addView(networkRow(item, showForget = showForget && item.configuration != null))
-            if (item.connectable && !item.connected) {
+            val connectingThis = connecting && connectingSsid == item.ssid
+            val canConnect = item.connectable && !item.connected && !connecting
+            val card = Widgets.card(this, palette, interactive = canConnect)
+            // Touches on text/icons must hit the card so press/ripple and click both work.
+            card.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            card.addView(
+                networkRow(
+                    item,
+                    connectingThis = connectingThis,
+                    dimmed = connecting && !connectingThis && !item.connected,
+                ),
+            )
+            if (canConnect) {
                 card.setOnClickListener { onConnectClicked(item) }
+            } else {
+                card.isClickable = false
+                card.isFocusable = false
+            }
+            if (!connecting && item.configuration != null) {
+                card.setOnLongClickListener {
+                    confirmForget(item)
+                    true
+                }
+            }
+            if (connecting && !connectingThis) {
+                card.alpha = 0.45f
             }
             container.addView(
                 card,
@@ -475,17 +500,34 @@ class WifiManagerActivity : AppCompatActivity() {
         }
     }
 
-    private fun networkRow(item: WifiNetworkItem, showForget: Boolean): LinearLayout {
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun networkRow(
+        item: WifiNetworkItem,
+        connectingThis: Boolean = false,
+        dimmed: Boolean = false,
+    ): LinearLayout {
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            // Do not steal clicks from the parent card.
+            isClickable = false
+            isFocusable = false
+            isLongClickable = false
+        }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            isClickable = false
+            isFocusable = false
         }
         val signal = ImageView(this).apply {
             setImageResource(signalIcon(item.signalBars))
             imageTintList = android.content.res.ColorStateList.valueOf(
-                if (item.connected) palette.success else palette.accent,
+                when {
+                    item.connected -> palette.success
+                    connectingThis -> palette.accent
+                    else -> palette.accent
+                },
             )
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             layoutParams = LinearLayout.LayoutParams(
                 Widgets.dp(this@WifiManagerActivity, 28),
                 Widgets.dp(this@WifiManagerActivity, 28),
@@ -494,27 +536,52 @@ class WifiManagerActivity : AppCompatActivity() {
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            isClickable = false
+            isFocusable = false
         }
         texts.addView(
             TextView(this).apply {
                 text = item.ssid
                 textSize = 18f
-                setTextColor(palette.primaryText)
+                setTextColor(if (dimmed) palette.secondaryText else palette.primaryText)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                isClickable = false
+                isFocusable = false
+                // Avoid TextView highlight/selection stealing press feedback from the card.
+                setTextIsSelectable(false)
             },
         )
         texts.addView(
-            Widgets.mutedText(this, item.detail, palette, 13f).apply {
+            Widgets.mutedText(
+                this,
+                if (connectingThis) getString(R.string.connection_in_progress) else item.detail,
+                palette,
+                13f,
+            ).apply {
                 setPadding(0, Widgets.dp(this@WifiManagerActivity, 4), 0, 0)
+                isClickable = false
+                isFocusable = false
             },
         )
         header.addView(signal)
         header.addView(texts)
-        if (item.secured) {
+        if (connectingThis) {
+            header.addView(
+                ProgressBar(this).apply {
+                    isIndeterminate = true
+                    indeterminateTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+                },
+                LinearLayout.LayoutParams(
+                    Widgets.dp(this@WifiManagerActivity, 28),
+                    Widgets.dp(this@WifiManagerActivity, 28),
+                ),
+            )
+        } else if (item.secured) {
             header.addView(
                 ImageView(this).apply {
                     setImageResource(R.drawable.ic_lock)
                     imageTintList = android.content.res.ColorStateList.valueOf(palette.secondaryText)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     layoutParams = LinearLayout.LayoutParams(
                         Widgets.dp(this@WifiManagerActivity, 20),
                         Widgets.dp(this@WifiManagerActivity, 20),
@@ -523,17 +590,6 @@ class WifiManagerActivity : AppCompatActivity() {
             )
         }
         column.addView(header, Widgets.matchWidth())
-
-        // Connect is by tapping the card (see fillSection). Long-press forgets a saved network.
-        column.setOnLongClickListener {
-            if (item.configuration != null) {
-                confirmForget(item)
-                true
-            } else {
-                false
-            }
-        }
-
         return column
     }
 
@@ -546,6 +602,7 @@ class WifiManagerActivity : AppCompatActivity() {
     }
 
     private fun onConnectClicked(item: WifiNetworkItem) {
+        if (connecting) return
         if (!item.connectable) {
             Toast.makeText(this, R.string.unsupported_security, Toast.LENGTH_SHORT).show()
             return
@@ -648,10 +705,22 @@ class WifiManagerActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun beginConnecting(ssid: String) {
+        connecting = true
+        connectingSsid = ssid
+        statusText.text = getString(R.string.connection_in_progress)
+        // Rebuild lists immediately: spinner on target row, other rows dimmed / not clickable.
+        refreshUiAsync()
+    }
+
+    private fun endConnecting() {
+        connecting = false
+        connectingSsid = null
+    }
+
     private fun connectExisting(networkId: Int, ssid: String) {
         val generation = connectGeneration.incrementAndGet()
-        connecting = true
-        statusText.text = getString(R.string.connection_in_progress)
+        beginConnecting(ssid)
         worker.execute {
             val accepted = try {
                 controller.enableExisting(networkId)
@@ -667,7 +736,7 @@ class WifiManagerActivity : AppCompatActivity() {
             }
             runOnUiThread {
                 if (generation != connectGeneration.get()) return@runOnUiThread
-                connecting = false
+                endConnecting()
                 if (!ok) {
                     Toast.makeText(this, R.string.connection_failed, Toast.LENGTH_SHORT).show()
                 } else {
@@ -680,8 +749,7 @@ class WifiManagerActivity : AppCompatActivity() {
 
     private fun connectScan(ssid: String, password: String?) {
         val generation = connectGeneration.incrementAndGet()
-        connecting = true
-        statusText.text = getString(R.string.connection_in_progress)
+        beginConnecting(ssid)
         worker.execute {
             val scan = controller.scanResults().firstOrNull { it.SSID == ssid }
             val accepted = if (scan != null) {
@@ -702,7 +770,7 @@ class WifiManagerActivity : AppCompatActivity() {
             }
             runOnUiThread {
                 if (generation != connectGeneration.get()) return@runOnUiThread
-                connecting = false
+                endConnecting()
                 if (!ok) {
                     Toast.makeText(this, R.string.connection_failed, Toast.LENGTH_SHORT).show()
                 } else {
